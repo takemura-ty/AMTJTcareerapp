@@ -32,5 +32,6 @@ export function mergeInformationSessions(base: Workshop[], saved: Partial<Inform
 
 export function isImageAsset(url?: string) {
   if (!url) return false
-  return /^data:image\//.test(url) || /\.(png|jpe?g|gif|webp|svg)$/i.test(url)
+  const path = url.split(/[?#]/, 1)[0]
+  return /^data:image\//.test(url) || /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
 }
