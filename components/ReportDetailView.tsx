@@ -1,7 +1,15 @@
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Report } from '../lib/data'
 import { formatMajor, formatPrefecture, groupByClinic } from '../lib/reportGroups'
+import { authenticatedFetch } from '../lib/apiClient'
+import { uploadToStorage } from '../lib/blobUpload'
+
+type ClinicBrochure = {
+  id: string
+  pdfUrl?: string
+  fileName?: string
+}
 
 type ReportEdit = Partial<Pick<Report,
   'company' | 'region' | 'city' | 'supervisorImpression' | 'staffImpression' |
@@ -73,6 +81,28 @@ export default function ReportDetailView({ reports, reportType, clinicKey, backH
   const [clinicDraft, setClinicDraft] = useState({ company: '', region: '', city: '' })
   const [editingField, setEditingField] = useState<{ reportId: string; field: ReportField; value: string } | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [brochure, setBrochure] = useState<ClinicBrochure | null>(null)
+  const [similarClinicNames, setSimilarClinicNames] = useState<string[]>([])
+  const [isUploadingBrochure, setIsUploadingBrochure] = useState(false)
+
+  useEffect(() => {
+    if (!selectedClinic) {
+      setBrochure(null)
+      setSimilarClinicNames([])
+      return
+    }
+
+    authenticatedFetch(`/api/clinic-brochures?clinicName=${encodeURIComponent(selectedClinic.company)}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        setBrochure(data?.brochure || null)
+        setSimilarClinicNames(data?.similarClinicNames || [])
+      })
+      .catch(() => {
+        setBrochure(null)
+        setSimilarClinicNames([])
+      })
+  }, [selectedClinic?.company])
 
   function startClinicEdit() {
     if (!selectedClinic) return
@@ -110,6 +140,66 @@ export default function ReportDetailView({ reports, reportType, clinicKey, backH
     }
   }
 
+  async function uploadBrochure(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !selectedClinic) return
+    if (file.type !== 'application/pdf') {
+      alert('PDFファイルを選択してください。')
+      return
+    }
+
+    setIsUploadingBrochure(true)
+    try {
+      const { url } = await uploadToStorage('clinic-brochures', file)
+      const response = await authenticatedFetch('/api/clinic-brochures', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicName: selectedClinic.company, pdfUrl: url, fileName: file.name })
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || '治療院パンフレットを保存できませんでした。')
+      setBrochure(data.brochure)
+      setSimilarClinicNames(data.similarClinicNames || [])
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '治療院パンフレットを保存できませんでした。')
+    } finally {
+      setIsUploadingBrochure(false)
+    }
+  }
+
+  async function linkSimilarClinic(clinicName: string) {
+    if (!brochure) return
+    try {
+      const response = await authenticatedFetch('/api/clinic-brochures', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicName, brochureId: brochure.id })
+      })
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || '治療院名を追加できませんでした。')
+      }
+      setSimilarClinicNames(current => current.filter(name => name !== clinicName))
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '治療院名を追加できませんでした。')
+    }
+  }
+
+  async function removeBrochure() {
+    if (!selectedClinic || !window.confirm('この治療院パンフレットを削除しますか？共有済みの報告書からも表示されなくなります。')) return
+    try {
+      const response = await authenticatedFetch(`/api/clinic-brochures?clinicName=${encodeURIComponent(selectedClinic.company)}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || '治療院パンフレットを削除できませんでした。')
+      }
+      setBrochure(null)
+    } catch (error) {
+      alert(error instanceof Error ? error.message : '治療院パンフレットを削除できませんでした。')
+    }
+  }
+
   return (
     <>
       <style jsx>{`
@@ -129,6 +219,37 @@ export default function ReportDetailView({ reports, reportType, clinicKey, backH
           align-items: flex-start;
           margin-bottom: 18px;
           flex-wrap: wrap;
+        }
+
+        .header-actions,
+        .brochure-actions,
+        .similar-clinic-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .brochure-upload-input {
+          display: none;
+        }
+
+        .brochure-upload-label {
+          cursor: pointer;
+        }
+
+        .similar-clinic-prompt {
+          border: 1px solid #c6ddec;
+          background: #f1f9fd;
+          border-radius: 8px;
+          color: #27404f;
+          margin: 0 0 18px;
+          padding: 14px;
+        }
+
+        .similar-clinic-prompt p {
+          margin: 0 0 10px;
+          font-weight: 700;
         }
 
         .detail-header h3 {
@@ -391,8 +512,27 @@ export default function ReportDetailView({ reports, reportType, clinicKey, backH
                   </>
                 )}
               </div>
-              <Link href={backHref} className="button logout">一覧に戻る</Link>
+              <div className="header-actions">
+                {onUpdate ? <div className="brochure-actions">
+                  <label className="button btn-acu brochure-upload-label">
+                    {isUploadingBrochure ? 'アップロード中...' : brochure ? 'PDFを差し替え' : 'PDFをアップロード'}
+                    <input className="brochure-upload-input" type="file" accept="application/pdf" disabled={isUploadingBrochure} onChange={uploadBrochure} />
+                  </label>
+                  {brochure ? <button type="button" className="button danger" onClick={removeBrochure}>PDFを削除</button> : null}
+                </div> : null}
+                {brochure?.pdfUrl ? <a href={brochure.pdfUrl} target="_blank" rel="noreferrer" className="button btn-blue">治療院パンフレット</a> : null}
+                <Link href={backHref} className="button logout">一覧に戻る</Link>
+              </div>
             </div>
+
+            {onUpdate && brochure && similarClinicNames.length > 0 ? (
+              <div className="similar-clinic-prompt">
+                <p>似ている治療院名の報告書にも、この治療院パンフレットを追加しますか？</p>
+                <div className="similar-clinic-actions">
+                  {similarClinicNames.map(name => <button key={name} type="button" className="button btn-blue" onClick={() => linkSimilarClinic(name)}>{name} に追加</button>)}
+                </div>
+              </div>
+            ) : null}
 
             <div className="report-entries">
               {selectedClinic.reports.map((report, index) => (

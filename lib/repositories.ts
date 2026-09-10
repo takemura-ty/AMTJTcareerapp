@@ -46,6 +46,20 @@ type JobHuntingTipRow = {
   updated_at: string | null
 }
 
+type ClinicBrochureRow = {
+  id: string
+  pdf_url: string
+  file_name: string | null
+  updated_at: string | null
+}
+
+export type ClinicBrochure = {
+  id: string
+  pdfUrl?: string
+  fileName?: string
+  updatedAt?: string
+}
+
 const mockWorkshopKeys = new Set([
   '最新治療事例|2026-06-01',
   '治療技術セミナー|2026-05-10',
@@ -108,6 +122,105 @@ async function mapWorkshopRowWithSignedUrl(row: WorkshopRow): Promise<Workshop> 
 async function mapJobHuntingTipRowWithSignedUrl(row: JobHuntingTipRow): Promise<JobHuntingTip> {
   const tip = mapJobHuntingTipRow(row)
   return { ...tip, pdfUrl: await createSignedStorageUrl(row.blob_url) }
+}
+
+async function mapClinicBrochureRowWithSignedUrl(row: ClinicBrochureRow): Promise<ClinicBrochure> {
+  return {
+    id: row.id,
+    pdfUrl: await createSignedStorageUrl(row.pdf_url),
+    fileName: row.file_name || undefined,
+    updatedAt: row.updated_at || undefined
+  }
+}
+
+export async function getClinicBrochure(clinicName: string) {
+  const supabase = getSupabaseServerClient()
+  if (!supabase || !clinicName) return null
+
+  const { data: name, error: nameError } = await supabase
+    .from('clinic_brochure_names')
+    .select('brochure_id')
+    .eq('clinic_name', clinicName)
+    .maybeSingle()
+  if (nameError || !name) return null
+
+  const { data: brochure, error: brochureError } = await supabase
+    .from('clinic_brochures')
+    .select('id, pdf_url, file_name, updated_at')
+    .eq('id', name.brochure_id)
+    .maybeSingle()
+  if (brochureError || !brochure) return null
+
+  return mapClinicBrochureRowWithSignedUrl(brochure)
+}
+
+export async function saveClinicBrochure(input: { clinicName: string; pdfUrl: string; fileName?: string }) {
+  const supabase = getSupabaseServerClient()
+  if (!supabase) throw new Error('Supabase is not configured')
+
+  const { data: existingName, error: existingNameError } = await supabase
+    .from('clinic_brochure_names')
+    .select('brochure_id')
+    .eq('clinic_name', input.clinicName)
+    .maybeSingle()
+  if (existingNameError) throw existingNameError
+
+  const timestamp = new Date().toISOString()
+  if (existingName) {
+    const { data, error } = await supabase
+      .from('clinic_brochures')
+      .update({ pdf_url: input.pdfUrl, file_name: input.fileName || null, updated_at: timestamp })
+      .eq('id', existingName.brochure_id)
+      .select('id, pdf_url, file_name, updated_at')
+      .single()
+    if (error || !data) throw error || new Error('Failed to update clinic brochure')
+    return mapClinicBrochureRowWithSignedUrl(data)
+  }
+
+  const { data, error } = await supabase
+    .from('clinic_brochures')
+    .insert({ id: crypto.randomUUID(), pdf_url: input.pdfUrl, file_name: input.fileName || null, updated_at: timestamp })
+    .select('id, pdf_url, file_name, updated_at')
+    .single()
+  if (error || !data) throw error || new Error('Failed to create clinic brochure')
+
+  const { error: linkError } = await supabase
+    .from('clinic_brochure_names')
+    .insert({ clinic_name: input.clinicName, brochure_id: data.id })
+  if (linkError) throw linkError
+  return mapClinicBrochureRowWithSignedUrl(data)
+}
+
+export async function linkClinicBrochureName(clinicName: string, brochureId: string) {
+  const supabase = getSupabaseServerClient()
+  if (!supabase) throw new Error('Supabase is not configured')
+
+  const { error } = await supabase
+    .from('clinic_brochure_names')
+    .upsert({ clinic_name: clinicName, brochure_id: brochureId }, { onConflict: 'clinic_name' })
+  if (error) throw error
+}
+
+export async function deleteClinicBrochure(clinicName: string) {
+  const supabase = getSupabaseServerClient()
+  if (!supabase) throw new Error('Supabase is not configured')
+
+  const { data: name, error: nameError } = await supabase
+    .from('clinic_brochure_names')
+    .select('brochure_id')
+    .eq('clinic_name', clinicName)
+    .maybeSingle()
+  if (nameError) throw nameError
+  if (!name) return null
+
+  const { data: brochure, error: brochureError } = await supabase
+    .from('clinic_brochures')
+    .delete()
+    .eq('id', name.brochure_id)
+    .select('id, pdf_url, file_name, updated_at')
+    .maybeSingle()
+  if (brochureError) throw brochureError
+  return brochure || null
 }
 
 export async function getReports() {

@@ -30,6 +30,19 @@ alter table public.reports add column if not exists result_notification text;
 
 drop index if exists public.reports_visit_company_date_major_key;
 
+create table if not exists public.clinic_brochures (
+  id uuid primary key default gen_random_uuid(),
+  pdf_url text not null,
+  file_name text,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.clinic_brochure_names (
+  clinic_name text primary key,
+  brochure_id uuid not null references public.clinic_brochures(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.workshops (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -60,6 +73,8 @@ create table if not exists public.login_history (
 );
 
 alter table public.reports enable row level security;
+alter table public.clinic_brochures enable row level security;
+alter table public.clinic_brochure_names enable row level security;
 alter table public.workshops enable row level security;
 alter table public.job_hunting_tips enable row level security;
 alter table public.login_history enable row level security;
@@ -75,6 +90,32 @@ using (
 );
 create policy "Staff can manage reports"
 on public.reports for all to authenticated
+using ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp')
+with check ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp');
+
+drop policy if exists "Authenticated users can read clinic brochures" on public.clinic_brochures;
+drop policy if exists "Staff can manage clinic brochures" on public.clinic_brochures;
+create policy "Authenticated users can read clinic brochures"
+on public.clinic_brochures for select to authenticated
+using (
+  (auth.jwt() ->> 'email') = 'amtjt@class.toyoiryo.ac.jp'
+  or (auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp'
+);
+create policy "Staff can manage clinic brochures"
+on public.clinic_brochures for all to authenticated
+using ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp')
+with check ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp');
+
+drop policy if exists "Authenticated users can read clinic brochure names" on public.clinic_brochure_names;
+drop policy if exists "Staff can manage clinic brochure names" on public.clinic_brochure_names;
+create policy "Authenticated users can read clinic brochure names"
+on public.clinic_brochure_names for select to authenticated
+using (
+  (auth.jwt() ->> 'email') = 'amtjt@class.toyoiryo.ac.jp'
+  or (auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp'
+);
+create policy "Staff can manage clinic brochure names"
+on public.clinic_brochure_names for all to authenticated
 using ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp')
 with check ((auth.jwt() ->> 'email') = 'career@toyoiryo.ac.jp');
 

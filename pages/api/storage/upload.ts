@@ -4,7 +4,7 @@ import { requireApiRole } from '../../../lib/apiAuth'
 
 const STORAGE_BUCKET = 'career-files'
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
-const ALLOWED_PATH_PREFIXES = new Set(['job-hunting-tips', 'information-sessions'])
+const ALLOWED_PATH_PREFIXES = new Set(['job-hunting-tips', 'information-sessions', 'clinic-brochures'])
 const ALLOWED_CONTENT_TYPES = new Set([
   'application/pdf',
   'image/png',
