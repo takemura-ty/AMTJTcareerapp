@@ -1,7 +1,7 @@
 import { getSupabaseServerClient } from './supabase'
 
 const STORAGE_BUCKET = 'career-files'
-const STORAGE_PATH_PREFIXES = ['job-hunting-tips/', 'information-sessions/']
+const STORAGE_PATH_PREFIXES = ['job-hunting-tips/', 'information-sessions/', 'clinic-brochures/']
 
 export function isSupabaseStorageUrl(url?: string | null) {
   return Boolean(getSupabaseStoragePath(url))
