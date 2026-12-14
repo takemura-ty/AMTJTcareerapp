@@ -37,11 +37,15 @@ export default function StudentIndex(){
 
   useEffect(()=>{
     if(sessions.length<=1) return
-    const t = setInterval(()=>setIdx(i=> (i+1)%sessions.length),4000)
+    const displaySessionsLength = Math.min(sessions.length, 5)
+    if(displaySessionsLength<=1) return
+    const t = setInterval(()=>setIdx(i=> (i+1)%displaySessionsLength),4000)
     return ()=>clearInterval(t)
   },[sessions])
 
-  const current = sessions[idx]
+  // 最新5個のみをループ表示
+  const displaySessions = sessions.slice(0, 5)
+  const current = displaySessions[idx % Math.max(displaySessions.length, 1)]
 
   return (
     <div>
@@ -136,7 +140,8 @@ export default function StudentIndex(){
                   const distance = touchStartX - event.changedTouches[0].clientX
                   setTouchStartX(null)
                   if (Math.abs(distance) < 50) return
-                  setIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : sessions.length - 1)) % sessions.length)
+                  const displaySessionsLength = Math.min(displaySessions.length, 5)
+                  setIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : displaySessionsLength - 1)) % displaySessionsLength)
                 }}
               >
                 <div className="session-carousel">
@@ -153,8 +158,8 @@ export default function StudentIndex(){
                   </div>
                   {sessions.length > 1 ? (
                     <>
-                      <button type="button" className="carousel-arrow carousel-arrow-previous" aria-label="前の資料を表示" onClick={() => setIdx((currentIdx) => (currentIdx + sessions.length - 1) % sessions.length)}>←</button>
-                      <button type="button" className="carousel-arrow carousel-arrow-next" aria-label="次の資料を表示" onClick={() => setIdx((currentIdx) => (currentIdx + 1) % sessions.length)}>→</button>
+                      <button type="button" className="carousel-arrow carousel-arrow-previous" aria-label="前の資料を表示" onClick={() => setIdx((currentIdx) => (currentIdx + displaySessions.length - 1) % displaySessions.length)}>←</button>
+                      <button type="button" className="carousel-arrow carousel-arrow-next" aria-label="次の資料を表示" onClick={() => setIdx((currentIdx) => (currentIdx + 1) % displaySessions.length)}>→</button>
                     </>
                   ) : null}
                 </div>
@@ -168,7 +173,7 @@ export default function StudentIndex(){
                   </div>
                 </div>
                 <div className="carousel-dots" style={{marginTop:12}}>
-                  {sessions.map((it,i)=> (
+                  {displaySessions.map((it,i)=> (
                     <button key={it.id} type="button" className="carousel-dot" aria-label={`${it.title}を表示`} aria-pressed={i===idx} onClick={() => setIdx(i)} />
                   ))}
                 </div>

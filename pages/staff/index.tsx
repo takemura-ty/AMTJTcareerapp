@@ -38,7 +38,9 @@ export default function StaffIndex(){
 
   useEffect(() => {
     if (sessions.length <= 1) return
-    const timer = setInterval(() => setSessionIdx((index) => (index + 1) % sessions.length), 4000)
+    const displaySessionsLength = Math.min(sessions.length, 5)
+    if(displaySessionsLength<=1) return
+    const timer = setInterval(() => setSessionIdx((index) => (index + 1) % displaySessionsLength), 4000)
     return () => clearInterval(timer)
   }, [sessions])
 
@@ -145,7 +147,9 @@ export default function StaffIndex(){
     }
   }
 
-  const currentSession = sessions[sessionIdx]
+  // 最新5個のみをループ表示
+  const displaySessions = sessions.slice(0, 5)
+  const currentSession = displaySessions[sessionIdx % Math.max(displaySessions.length, 1)]
 
   return (
     <div>
@@ -232,7 +236,8 @@ export default function StaffIndex(){
                   const distance = touchStartX - event.changedTouches[0].clientX
                   setTouchStartX(null)
                   if (Math.abs(distance) < 50) return
-                  setSessionIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : sessions.length - 1)) % sessions.length)
+                  const displaySessionsLength = Math.min(displaySessions.length, 5)
+                  setSessionIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : displaySessionsLength - 1)) % displaySessionsLength)
                 }}
               >
                 <div className="session-carousel">
@@ -249,8 +254,8 @@ export default function StaffIndex(){
                   </div>
                   {sessions.length > 1 ? (
                     <>
-                      <button type="button" className="carousel-arrow carousel-arrow-previous" aria-label="前の資料を表示" onClick={() => setSessionIdx((currentIdx) => (currentIdx + sessions.length - 1) % sessions.length)}>←</button>
-                      <button type="button" className="carousel-arrow carousel-arrow-next" aria-label="次の資料を表示" onClick={() => setSessionIdx((currentIdx) => (currentIdx + 1) % sessions.length)}>→</button>
+                      <button type="button" className="carousel-arrow carousel-arrow-previous" aria-label="前の資料を表示" onClick={() => setSessionIdx((currentIdx) => (currentIdx + displaySessions.length - 1) % displaySessions.length)}>←</button>
+                      <button type="button" className="carousel-arrow carousel-arrow-next" aria-label="次の資料を表示" onClick={() => setSessionIdx((currentIdx) => (currentIdx + 1) % displaySessions.length)}>→</button>
                     </>
                   ) : null}
                 </div>
@@ -285,7 +290,7 @@ export default function StaffIndex(){
                   </div>
                 </div>
                 <div className="carousel-dots" style={{marginTop:12}}>
-                  {sessions.map((item, index) => (
+                  {displaySessions.map((item, index) => (
                     <button key={item.id} type="button" className="carousel-dot" aria-label={`${item.title}を表示`} aria-pressed={index===sessionIdx} onClick={() => setSessionIdx(index)} />
                   ))}
                 </div>
