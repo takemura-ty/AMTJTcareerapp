@@ -21,8 +21,10 @@ export default function Workshops(){
 
   useEffect(()=>{
     if(items.length<=1) return
+    const displayItemsLength = Math.min(items.length, 5)
+    if(displayItemsLength<=1) return
     const t = setInterval(()=>{
-      setIdx(i=> (i+1) % items.length)
+      setIdx(i=> (i+1) % displayItemsLength)
     },4000)
     return ()=>clearInterval(t)
   },[items])
@@ -31,7 +33,9 @@ export default function Workshops(){
   const upcoming = items.filter(i=>i.date >= now).sort((a,b)=>a.date.localeCompare(b.date))
   const past = items.filter(i=>i.date < now).sort((a,b)=>b.date.localeCompare(a.date))
 
-  const current = items[idx]
+  // 最新5個のみをループ表示
+  const displayItems = items.slice(0, 5)
+  const current = displayItems[idx % Math.max(displayItems.length, 1)]
 
   return (
     <div className="information-sessions-page">
@@ -53,7 +57,8 @@ export default function Workshops(){
               const distance = touchStartX - event.changedTouches[0].clientX
               setTouchStartX(null)
               if (Math.abs(distance) < 50) return
-              setIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : items.length - 1)) % items.length)
+              const displayItemsLength = Math.min(displayItems.length, 5)
+              setIdx((currentIdx) => (currentIdx + (distance > 0 ? 1 : displayItemsLength - 1)) % displayItemsLength)
             }}
           >
             <div className="workshop-preview">
@@ -75,7 +80,7 @@ export default function Workshops(){
               <a className="button btn-blue" href={current.pdfUrl||'#'} target="_blank" rel="noreferrer">資料を開く</a>
             </div>
             <div className="carousel-dots" style={{marginTop:8}}>
-              {items.map((it,i)=> (
+              {displayItems.map((it,i)=> (
                 <button key={it.id} type="button" className="carousel-dot" aria-label={`${it.title}を表示`} aria-pressed={i===idx} onClick={() => setIdx(i)} />
               ))}
             </div>

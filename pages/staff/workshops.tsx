@@ -24,8 +24,10 @@ export default function StaffWorkshops(){
 
   useEffect(()=>{
     if(items.length<=1 || editingId) return
+    const displayItemsLength = Math.min(items.length, 5)
+    if(displayItemsLength<=1) return
     const t = setInterval(()=>{
-      setIdx(i=> (i+1) % items.length)
+      setIdx(i=> (i+1) % displayItemsLength)
     },4000)
     return ()=>clearInterval(t)
   },[items, editingId])
@@ -81,7 +83,9 @@ export default function StaffWorkshops(){
   const upcoming = items.filter(i=>i.date >= now).sort((a,b)=>a.date.localeCompare(b.date))
   const past = items.filter(i=>i.date < now).sort((a,b)=>b.date.localeCompare(a.date))
 
-  const current = items[idx]
+  // 最新5個のみをループ表示
+  const displayItems = items.slice(0, 5)
+  const current = displayItems[idx % Math.max(displayItems.length, 1)]
 
   return (
     <div className="information-sessions-page">
